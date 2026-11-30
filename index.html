@@ -125,6 +125,23 @@ const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 const norm=s=>s.trim().toLowerCase();
+if(S.bul===undefined)S.bul=true;
+const stripB=s=>String(s).replace(/^[\s•●▪■□▢☐◻\-*–—✓✔]+/,'').trim();
+const fullLines=t=>{const out=[];String(t).split(/[\n\r▢☐◻•●▪■□]+/).forEach(r=>{const s=stripB(r);if(!s||!/[a-z]/i.test(s)||/:\s*$/.test(s))return;out.push(s)});return out};
+const fmt=t=>{const l=fullLines(t);return S.bul?l.map(s=>'• '+s).join('\n'):l.join('\n')};
+const groceryName=t=>cleanIng(t)[0]||stripB(t);
+function bulletInput(t){
+  t.addEventListener('focus',()=>{if(S.bul&&!t.value.trim())t.value='• '});
+  t.addEventListener('keydown',e=>{if(e.key!=='Enter'||!S.bul)return;e.preventDefault();const a=t.selectionStart,b=t.selectionEnd;t.value=t.value.slice(0,a)+'\n• '+t.value.slice(b);t.selectionStart=t.selectionEnd=a+3});
+  t.addEventListener('paste',()=>setTimeout(()=>{t.value=fmt(t.value)},0));
+}
+function bulletBtn(t){
+  const b=el('button','btn ghost');
+  const lab=()=>{b.textContent='• Bullets: '+(S.bul?'On':'Off')};lab();
+  b.onclick=()=>{S.bul=!S.bul;saveLocal();t.value=fmt(t.value);if(S.bul&&!t.value)t.value='• ';lab()};
+  return b;
+}
+bulletInput($('dIng'));$('dIng').before(bulletBtn($('dIng')));
 
 /* grocery categories (list lives in grocery-categories.txt) */
 const CATTXT=`# GROCERY CATEGORY LIST
@@ -281,16 +298,16 @@ $('t1').onclick=()=>show(1);$('t2').onclick=()=>show(2);$('t3').onclick=()=>show
 
 /* menu selection -> grocery list */
 const sn=x=>x.toLowerCase().replace(/\b(ground|black|kosher|sea|fine|coarse|table|freshly)\b/g,' ').replace(/\s+/g,' ').trim();
-function isStaple(t){const n=sn(cleanIng(t)[0]||t);return !!n&&S.pantry.some(p=>sn(p)===n)}
+function isStaple(t){const n=sn(groceryName(t));return !!n&&S.pantry.some(p=>sn(p)===n)}
 function setPicked(d,on){
   d.picked=on;
   if(on){
     let skipped=0;
     d.ingredients.forEach(t=>{
       if(isStaple(t)){skipped++;return}
-      const g=S.groceries.find(g=>norm(g.text)===norm(t)&&!g.done);
+      const n=groceryName(t);const g=S.groceries.find(g=>norm(g.text)===norm(n)&&!g.done);
       if(g){if(!g.src.includes(d.id))g.src.push(d.id)}
-      else S.groceries.push({id:uid(),text:t.trim(),done:false,src:[d.id]});
+      else S.groceries.push({id:uid(),text:n,done:false,src:[d.id]});
     });
     if(skipped)toast('Skipped '+skipped+' pantry item'+(skipped>1?'s':''));
   }else{
@@ -315,7 +332,7 @@ function renderDinners(){
     if(d.ingredients.length){
       const open=openIng.has(d.id),n=d.ingredients.length;
       const tg=el('button','btn ghost',(open?'Hide':'Show')+' ingredients ('+n+')');tg.style.padding='8px 0 0';
-      const ip=el('p','',d.ingredients.join(', '));if(!open)ip.classList.add('hidden');
+      const ip=el('p','',d.ingredients.map(i=>'• '+stripB(i)).join('\n'));ip.style.whiteSpace='pre-wrap';if(!open)ip.classList.add('hidden');
       tg.onclick=()=>{const h=ip.classList.toggle('hidden');if(h)openIng.delete(d.id);else openIng.add(d.id);tg.textContent=(h?'Show':'Hide')+' ingredients ('+n+')'};
       c.append(tg,ip);
     }else c.append(el('p','','No ingredients yet. Use Paste ingredients to add them.'));
@@ -334,11 +351,11 @@ function renderDinners(){
       if(c.querySelector('.pbox'))return;
       const b=el('div','pbox');const t=document.createElement('textarea');t.placeholder='Paste the ingredient list from the recipe site';t.style.minHeight='200px';
       const pv=el('p','','');
-      t.oninput=()=>{const l=cleanIng(t.value);pv.textContent=l.length?'Will add: '+l.join(', '):''};
+      t.oninput=()=>{const l=fullLines(t.value);pv.textContent=l.length?'Will add '+l.length+' ingredient'+(l.length>1?'s':''):''};bulletInput(t);
       const rr=el('div','row');const go=el('button','btn','Add ingredients');go.style.flex='1';
-      go.onclick=()=>{const l=cleanIng(t.value);if(!l.length){toast('I didn’t find any ingredients in that.');return}addIngs(d,l)};
+      go.onclick=()=>{const l=fullLines(t.value);if(!l.length){toast('I didn’t find any ingredients in that.');return}addIngs(d,l)};
       const cn=el('button','btn ghost','Cancel');cn.onclick=()=>b.remove();
-      rr.append(go,cn);b.append(t,pv,rr);c.insertBefore(b,r);t.focus();
+      rr.append(go,cn);b.append(bulletBtn(t),t,pv,rr);c.insertBefore(b,r);t.focus();
     };
     const eb=el('button','btn ghost',d.directions?'✏️ Edit directions':'✏️ Add directions');
     eb.onclick=()=>{
@@ -351,7 +368,7 @@ function renderDinners(){
     };
     r.append(pb,eb);
     const e=el('button','btn ghost','Edit');e.style.marginLeft='auto';
-    e.onclick=()=>{keepFav=!!d.fav;keepDir=d.directions||'';$('dName').value=d.name;$('dIng').value=d.ingredients.join('\n');$('dDir').value=d.directions||'';$('uIn').value=d.url||'';setAdd(true);if(d.picked)setPicked(d,false);S.dinners=S.dinners.filter(v=>v.id!==d.id);save();renderDinners();window.scrollTo(0,0)};
+    e.onclick=()=>{keepFav=!!d.fav;keepDir=d.directions||'';$('dName').value=d.name;$('dIng').value=fmt(d.ingredients.join('\n'));$('dDir').value=d.directions||'';$('uIn').value=d.url||'';setAdd(true);if(d.picked)setPicked(d,false);S.dinners=S.dinners.filter(v=>v.id!==d.id);save();renderDinners();window.scrollTo(0,0)};
     const x=el('button','btn ghost','Delete');
     x.onclick=()=>{if(d.picked)setPicked(d,false);S.dinners=S.dinners.filter(v=>v.id!==d.id);save();renderDinners()};
     r.append(e,x);c.append(r);box.append(c);
@@ -428,7 +445,7 @@ function saveDinner(name,ing,url){
 }
 $('dAdd').onclick=()=>{
   const n=$('dName').value.trim();if(!n)return;
-  const ing=$('dIng').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const ing=fullLines($('dIng').value);
   keepDir=$('dDir').value.trim();saveDinner(n,ing,$('uIn').value.trim());
   $('dName').value='';$('dIng').value='';$('dDir').value='';$('uIn').value='';setAdd(false);
 };
@@ -443,7 +460,7 @@ $('gClear').onclick=()=>{S.groceries=S.groceries.filter(g=>!g.done);save();rende
 let sample=null;
 function status(msg,err){const s=$('uStat');s.textContent=msg;s.className='status'+(err?' err':'')+(msg?'':' hidden')}
 function parseJSON(t){const m=String(t).match(/\{[\s\S]*\}/);if(!m)return null;try{return JSON.parse(m[0])}catch(e){return null}}
-const FORMAT='Return ONLY JSON like {"title":"Dish name","ingredients":["2 cups rice","1 lb chicken thighs"]}. Use short grocery-list style items, one per entry, no instructions.';
+const FORMAT='Return ONLY JSON like {"title":"Dish name","ingredients":["2 cups rice","1 lb chicken thighs"]}. Keep each ingredient exactly as written in the recipe, including the quantity (for example "1/2 cup water"), one per entry, no instructions.';
 async function ask(prompt,btn){
   if(!sample){try{sample=await claude.use('sample')}catch(e){sample=null}}
   if(!sample){status('Automatic lookup isn’t available here. Type the dinner in by hand below.',true);return null}
@@ -478,7 +495,7 @@ async function shotIng(d,file,btn){
   btn.disabled=true;toast('Reading the screenshot…');
   try{
     const blob=await shrink(file);
-    const r=await sample('This is a screenshot of a recipe\'s ingredient list. Return ONLY JSON like {"ingredients":["2 cups rice"]}. Short grocery-list items, one per entry, keep quantities, skip headings and instructions. If there are no ingredients, return {"error":"none"}.',{images:[blob],cache:false});
+    const r=await sample('This is a screenshot of a recipe\'s ingredient list. Return ONLY JSON like {"ingredients":["2 cups rice"]}. Keep each ingredient line exactly as written, with quantities, one per entry, skip headings and instructions. If there are no ingredients, return {"error":"none"}.',{images:[blob],cache:false});
     const j=parseJSON(r.text);
     if(j&&Array.isArray(j.ingredients)&&j.ingredients.length){
       const add=j.ingredients.map(String).filter(a=>!d.ingredients.some(x=>norm(x)===norm(a)));
@@ -522,7 +539,7 @@ async function getIng(d,btn){
   if(btn){btn.disabled=true;btn.textContent='Getting…'}
   toast('Getting ingredients for '+d.name+'…');
   try{
-    const r=await sample('Open this recipe page and extract its ingredients: '+d.url+'\nIf you cannot open or read it, return {"error":"unreadable"}. Return ONLY JSON like {"ingredients":["2 cups rice"]}. Short grocery-list items, one per entry.',{cache:false});
+    const r=await sample('Open this recipe page and extract its ingredients: '+d.url+'\nIf you cannot open or read it, return {"error":"unreadable"}. Return ONLY JSON like {"ingredients":["2 cups rice"]}. Keep each ingredient exactly as written, with quantities, one per entry.',{cache:false});
     const j=parseJSON(r.text);
     if(j&&Array.isArray(j.ingredients)&&j.ingredients.length){d.ingredients=j.ingredients.map(String);save();
       if(d.picked){d.picked=false;setPicked(d,true)}else renderDinners();toast('Got ingredients for '+d.name+' ✓')}
