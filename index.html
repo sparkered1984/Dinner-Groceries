@@ -107,6 +107,7 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
   <input type="password" id="liPass" placeholder="Password" autocomplete="current-password" style="margin-bottom:8px">
   <p id="liErr" class="status err"></p>
   <button class="btn" id="liGo" style="width:100%">Sign in</button>
+  <button class="btn ghost" id="liToggle" style="width:100%;margin-top:8px">New here? Create an account</button>
  </div>
 </div></div>
 <nav class="tabs"><button id="t1" class="on">🍽️ Dinners</button><button id="t2">📋 Dinner List</button><button id="t3">🛒 Groceries</button><button id="t4">🧂 Pantry</button></nav>
@@ -622,7 +623,7 @@ const ING={
 "Fluffy pancakes (our recipe)":["2 egg whites","2 egg yolks","sugar","milk","vanilla","flour"],
 "Shrub cocktail":["rum","shrub","limes","coconut","habanero bitters"]
 };
-if(!S.seeded){
+if(false){
   const have=new Set(S.dinners.map(d=>norm(d.name)));
   SEED.forEach((s,i)=>{const [name,url='',note='']=s.split('|');if(have.has(norm(name)))return;
     S.dinners.push({id:'s'+i,name,url,note,ingredients:ING[name]||[],picked:false})});
@@ -640,9 +641,23 @@ async function startCloud(){
   try{
     const [A,F,U]=await Promise.all([import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js'),import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js')]);
     const app=A.initializeApp(FB),auth=U.getAuth(app);
-    const ref=F.doc(F.getFirestore(app),'lists',code);
-    let unsub=null;
-    const begin=()=>{
+    const db=F.getFirestore(app);
+    const OWNER='you@example.com';
+    let ref=null,unsub=null;
+    const begin=async(user)=>{
+    ref=F.doc(db,'lists',user.uid);
+    try{
+      const mine=await F.getDoc(ref);
+      if(!mine.exists()){
+        if(user.email&&user.email.toLowerCase()===OWNER.toLowerCase()){
+          const old=await F.getDoc(F.doc(db,'lists',code));
+          if(old.exists())await F.setDoc(ref,old.data());
+        }else{
+          S.dinners=[];S.groceries=[];S.pantry=['Salt','Pepper','Water','Olive oil','Sesame oil'];S.seeded=1;
+          saveLocal();renderDinners();renderGroceries();renderPantry();
+        }
+      }
+    }catch(e){}
     let lastD='',lastG='',lastP='';
     cloudPush=()=>{
       const d=JSON.stringify(S.dinners),g=JSON.stringify(S.groceries),pp=JSON.stringify(S.pantry),p={};
@@ -664,11 +679,24 @@ async function startCloud(){
       setSync('\u2601\ufe0f Synced');
     },()=>setSync('\u26a0\ufe0f Sync problem. Using this phone only.'));
     };
+    let signUp=false;
+    const setMode=m=>{signUp=m;$('liGo').textContent=m?'Create account':'Sign in';$('liToggle').textContent=m?'Have an account? Sign in':'New here? Create an account';$('liPass').autocomplete=m?'new-password':'current-password';$('liErr').textContent=''};
+    $('liToggle').onclick=()=>setMode(!signUp);
     const doLogin=async()=>{
       const e=$('liEmail').value.trim(),p=$('liPass').value;if(!e||!p)return;
       $('liErr').textContent='';$('liGo').disabled=true;
-      try{await U.signInWithEmailAndPassword(auth,e,p);$('liPass').value=''}
-      catch(x){$('liErr').textContent='Wrong email or password.'}
+      try{
+        if(signUp)await U.createUserWithEmailAndPassword(auth,e,p);
+        else await U.signInWithEmailAndPassword(auth,e,p);
+        $('liPass').value=''
+      }catch(x){
+        const c=x&&x.code;
+        $('liErr').textContent=
+          c==='auth/email-already-in-use'?'That email already has an account. Try signing in.':
+          c==='auth/weak-password'?'Password needs at least 6 characters.':
+          c==='auth/invalid-email'?'That doesn’t look like a valid email.':
+          signUp?'Couldn’t create the account. Try again.':'Wrong email or password.';
+      }
       finally{$('liGo').disabled=false}
     };
     $('liGo').onclick=doLogin;
@@ -678,10 +706,13 @@ async function startCloud(){
       if(user){
         $('login').classList.add('hidden');$('acct').classList.remove('hidden');
         $('who').textContent='Signed in as '+user.email;
-        if(!unsub){setSync('\u2601\ufe0f Connecting\u2026');begin()}
+        if(!unsub){setSync('\u2601\ufe0f Connecting\u2026');begin(user)}
       }else{
         if(unsub){unsub();unsub=null}
-        cloudPush=()=>{};$('acct').classList.add('hidden');setSync('');
+        cloudPush=()=>{};
+        S.dinners=[];S.groceries=[];S.pantry=['Salt','Pepper','Water','Olive oil','Sesame oil'];S.seeded=1;
+        saveLocal();renderDinners();renderGroceries();renderPantry();
+        $('acct').classList.add('hidden');setSync('');
         $('liMsg').classList.add('hidden');$('liFields').classList.remove('hidden');$('login').classList.remove('hidden');
       }
     });
