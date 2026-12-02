@@ -319,7 +319,68 @@ function setPicked(d,on){
 }
 
 const openIng=new Set(),openDir=new Set();let keepFav=false,keepDir='';
+const openCard=new Set();
+function fld(label,val,kind,fn,minH,ph){
+  const w=el('div','');w.style.marginTop='10px';w.style.flex='1';
+  const l=el('small','',label);
+  l.style.cssText='display:block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:4px';
+  const i=document.createElement(kind==='area'?'textarea':'input');
+  if(kind!=='area')i.type=kind==='url'?'url':'text';
+  if(kind==='url')i.setAttribute('autocapitalize','off');
+  if(minH)i.style.minHeight=minH+'px';
+  if(ph)i.placeholder=ph;
+  i.value=val||'';
+  i.addEventListener('change',()=>fn(i.value));
+  w.append(l,i);return w;
+}
 function renderDinners(){
+  const box=$('dList');box.replaceChildren();
+  const q=norm($('dSearch').value);const list=S.dinners.filter(d=>norm(d.name).includes(q));
+  if(!list.length){box.append(el('div','empty',S.dinners.length?'No match.':'No dinners yet.'));return}
+  list.forEach(d=>{
+    const open=openCard.has(d.id);
+    const c=el('div','card'+(d.picked?' sel':''));
+    const top=el('div','top');
+    const h=el('h3','',d.name);h.style.cursor='pointer';
+    h.onclick=()=>{if(openCard.has(d.id))openCard.delete(d.id);else openCard.add(d.id);renderDinners()};
+    const fs=el('button','star'+(d.fav?' on':''),d.fav?'\u2605':'\u2606');fs.setAttribute('aria-label','Favorite');fs.onclick=()=>toggleFav(d);
+    const p=el('button','pick',d.picked?'✓':'');p.setAttribute('aria-label','Add to menu');p.onclick=()=>setPicked(d,!d.picked);
+    top.append(h,fs,p);c.append(top);
+    if(!open){box.append(c);return}
+
+    c.append(fld('Name of Recipe',d.name,'text',v=>{if(v.trim()){d.name=v.trim();h.textContent=d.name;save()}}));
+    c.append(fld('Website',d.url,'url',v=>{d.url=v.trim();save()},0,'https://'));
+    if(d.url){const a=el('a','','Open website');a.href=d.url;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-block;padding:6px 0;font-size:15px';c.append(a)}
+    const times=el('div','');times.style.cssText='display:flex;gap:8px';
+    times.append(
+      fld('Prep Time',d.prep,'text',v=>{d.prep=v.trim();save()},0,'15 min'),
+      fld('Cook Time',d.cook,'text',v=>{d.cook=v.trim();save()},0,'30 min'),
+      fld('Total Time',d.total,'text',v=>{d.total=v.trim();save()},0,'45 min')
+    );
+    c.append(times);
+    c.append(fld('Description',d.desc,'area',v=>{d.desc=v.trim();save()},70));
+    const ingW=fld('Ingredients (one per line)',(d.ingredients||[]).join('\n'),'area',v=>{
+      d.ingredients=v.split('\n').map(s=>s.trim()).filter(Boolean);save();
+      if(d.picked){d.picked=false;setPicked(d,true)}
+    },200);
+    c.append(ingW);
+    const cl=el('button','btn ghost','🧹 Clean up pasted ingredients');cl.style.padding='8px 0 0';
+    cl.onclick=()=>{const t=ingW.querySelector('textarea');const l=cleanIng(t.value);
+      if(!l.length){toast('I didn’t find any ingredients in that.');return}
+      t.value=l.join('\n');t.dispatchEvent(new Event('change'))};
+    c.append(cl);
+    c.append(fld('Directions',d.directions,'area',v=>{d.directions=v.trim();save()},220));
+    c.append(fld('Notes',d.note,'area',v=>{d.note=v.trim();save()},70));
+
+    const r=el('div','row');r.style.cssText='margin:14px 0 0;justify-content:space-between';
+    const dn=el('button','btn','Done');dn.onclick=()=>{openCard.delete(d.id);renderDinners()};
+    const x=el('button','btn ghost','Delete');
+    x.onclick=()=>{if(!confirm('Delete '+d.name+'?'))return;if(d.picked)setPicked(d,false);openCard.delete(d.id);S.dinners=S.dinners.filter(v=>v.id!==d.id);save();renderDinners()};
+    r.append(dn,x);c.append(r);
+    box.append(c);
+  });
+}
+function renderDinnersOld(){
   const box=$('dList');box.replaceChildren();
   const q=norm($('dSearch').value);const list=S.dinners.filter(d=>norm(d.name).includes(q));
   if(!list.length){box.append(el('div','empty',S.dinners.length?'No match.':'No dinners yet.'));return}
@@ -441,7 +502,9 @@ const pAdd=()=>{const t=$('pantryIn').value.trim();if(!t)return;
 $('pAdd').onclick=pAdd;
 $('pantryIn').addEventListener('keydown',e=>{if(e.key==='Enter')pAdd()});
 function saveDinner(name,ing,url){
-  S.dinners.unshift({id:uid(),name:name.trim(),ingredients:ing,url:url||'',picked:false,fav:keepFav});keepFav=false;
+  const nd={id:uid(),name:name.trim(),ingredients:ing,url:url||'',picked:false,fav:keepFav};
+  if(keepDir)nd.directions=keepDir;
+  S.dinners.unshift(nd);openCard.add(nd.id);keepFav=false;keepDir='';
   save();renderDinners();
 }
 $('dAdd').onclick=()=>{
