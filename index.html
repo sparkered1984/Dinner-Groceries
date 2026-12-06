@@ -56,7 +56,7 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
 </head>
 <body>
 <main>
- <div id="acct" class="bar hidden"><span id="who"></span><button class="btn ghost" id="logout">Log out</button></div>
+ <div id="acct" class="bar hidden"><span id="who"></span><span><button class="btn ghost" id="shareBtn">Share</button><button class="btn ghost" id="logout">Log out</button></span></div>
  <p id="sync" class="status hidden"></p>
  <section id="dinners">
   <h1>Dinners</h1>
@@ -708,7 +708,9 @@ async function startCloud(){
     const OWNER='you@example.com';
     let ref=null,unsub=null;
     const begin=async(user)=>{
-    ref=F.doc(db,'lists',user.uid);
+    ref=F.doc(db,'lists'    let listId=user.uid;
+    try{const m=await F.getDoc(F.doc(db,'members',user.uid));if(m.exists()&&m.data().listId)listId=m.data().listId}catch(e){}
+    ref=F.doc(db,'lists',listId);,user.uid);
     try{
       const mine=await F.getDoc(ref);
       if(!mine.exists()){
@@ -765,6 +767,14 @@ async function startCloud(){
     $('liGo').onclick=doLogin;
     $('liPass').addEventListener('keydown',ev=>{if(ev.key==='Enter')doLogin()});
     $('logout').onclick=()=>U.signOut(auth);
+    $('shareBtn').onclick=async()=>{
+      const u=auth.currentUser;if(!u)return;
+      const cur=ref?ref.id:u.uid;
+      const c=prompt('This is your list’s share code. Send it to your partner. To join someone else’s list instead, replace it with their code:',cur);
+      if(!c||c.trim()===cur)return;
+      try{await F.setDoc(F.doc(db,'members',u.uid),{listId:c.trim()});location.reload()}
+      catch(e){toast('Couldn’t join that list.')}
+    };
     U.onAuthStateChanged(auth,user=>{
       if(user){
         $('login').classList.add('hidden');$('acct').classList.remove('hidden');
