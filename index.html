@@ -708,9 +708,9 @@ async function startCloud(){
     const OWNER='you@example.com';
     let ref=null,unsub=null;
     const begin=async(user)=>{
-    ref=F.doc(db,'lists'    let listId=user.uid;
+    let listId=user.uid;
     try{const m=await F.getDoc(F.doc(db,'members',user.uid));if(m.exists()&&m.data().listId)listId=m.data().listId}catch(e){}
-    ref=F.doc(db,'lists',listId);,user.uid);
+    ref=F.doc(db,'lists',listId);
     try{
       const mine=await F.getDoc(ref);
       if(!mine.exists()){
