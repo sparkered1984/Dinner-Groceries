@@ -75,6 +75,7 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
   </div>
   <h2>Your dinners</h2>
   <input type="text" id="dSearch" placeholder="Search dinners" style="margin-bottom:10px">
+  <div class="row"><button class="btn" id="dAll" style="flex:1">All</button><button class="btn ghost" id="dFav" style="flex:1">★ Favorites</button></div>
   <div id="dList"></div>
  </section>
  <section id="dlist" class="hidden">
@@ -333,10 +334,12 @@ function fld(label,val,kind,fn,minH,ph){
   i.addEventListener('change',()=>fn(i.value));
   w.append(l,i);return w;
 }
+let dFavOnly=false;
 function renderDinners(){
   const box=$('dList');box.replaceChildren();
-  const q=norm($('dSearch').value);const list=S.dinners.filter(d=>norm(d.name).includes(q));
-  if(!list.length){box.append(el('div','empty',S.dinners.length?'No match.':'No dinners yet.'));return}
+  $('dAll').className='btn'+(dFavOnly?' ghost':'');$('dFav').className='btn'+(dFavOnly?'':' ghost');
+  const q=norm($('dSearch').value);const list=S.dinners.filter(d=>norm(d.name).includes(q)&&(!dFavOnly||d.fav));
+  if(!list.length){box.append(el('div','empty',dFavOnly&&!q?'No favorites yet. Tap a \u2606 to add one.':S.dinners.length?'No match.':'No dinners yet.'));return}
   list.forEach(d=>{
     const open=openCard.has(d.id);
     const c=el('div','card'+(d.picked?' sel':''));
@@ -693,6 +696,8 @@ if(false){
   S.dinners.sort((a,b)=>a.name.localeCompare(b.name));S.seeded=1;save();
 }
 $('dSearch').addEventListener('input',renderDinners);
+$('dAll').onclick=()=>{dFavOnly=false;renderDinners()};
+$('dFav').onclick=()=>{dFavOnly=true;renderDinners()};
 
 /* shared list via Firebase (fill in FB below) */
 const FB={apiKey:"AIzaSyCHiFnE5Qtcd5hAhf38chh6HqjsbeX75E4",authDomain:"dinner-grocery-app.firebaseapp.com",projectId:"dinner-grocery-app",storageBucket:"dinner-grocery-app.firebasestorage.app",messagingSenderId:"303437474053",appId:"1:303437474053:web:6969571c9fb0dd7a94af6c"};
