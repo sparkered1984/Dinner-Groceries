@@ -56,14 +56,8 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
 </head>
 <body>
 <main>
- <div id="acct" class="bar hidden"><span id="who"></span><span><button class="btn ghost" id="impBtn">Import</button><button class="btn ghost" id="shareBtn">Share</button><button class="btn ghost" id="logout">Log out</button></span></div>
+ <div id="acct" class="bar hidden"><span id="who"></span><span><button class="btn ghost" id="shareBtn">Share</button><button class="btn ghost" id="logout">Log out</button></span></div>
  <p id="sync" class="status hidden"></p>
- <div id="impBox" class="card hidden">
-  <p class="status">Paste one recipe per line: a title, a link, or both (like <b>Meatballs | https://...</b>).</p>
-  <textarea id="impText" placeholder="Title | https://link&#10;https://link&#10;Title" style="min-height:200px"></textarea>
-  <p id="impStat" class="status"></p>
-  <div class="row"><button class="btn" id="impGo" style="flex:1">Import</button><button class="btn ghost" id="impCancel">Close</button></div>
- </div>
  <section id="dinners">
   <h1>Dinners</h1>
   <p class="status">Tap the circle on a dinner to put it on this week’s menu. Its ingredients go to the Groceries tab.</p>
@@ -704,45 +698,6 @@ if(false){
 $('dSearch').addEventListener('input',renderDinners);
 $('dAll').onclick=()=>{dFavOnly=false;renderDinners()};
 $('dFav').onclick=()=>{dFavOnly=true;renderDinners()};
-
-/* import recipes */
-$('impBtn').onclick=()=>$('impBox').classList.toggle('hidden');
-$('impCancel').onclick=()=>$('impBox').classList.add('hidden');
-const IMPFMT='Open this recipe page and read it. Return ONLY JSON like {"title":"Dish name","ingredients":["2 cups rice"],"directions":"Step 1\\nStep 2"}. Keep each ingredient exactly as written, with quantities, one per entry. Put the directions as plain text, one step per line. If you cannot open or read it, return {"error":"unreadable"}.';
-$('impGo').onclick=async()=>{
-  const lines=$('impText').value.split('\n').map(s=>s.trim()).filter(Boolean);
-  if(!lines.length)return;
-  const st=$('impStat'),go=$('impGo');go.disabled=true;
-  if(!sample){try{sample=await claude.use('sample')}catch(e){sample=null}}
-  let added=0,read=0,skipped=0;
-  for(let i=0;i<lines.length;i++){
-    const m=lines[i].match(/https?:\/\/\S+/);
-    const url=m?m[0]:'';
-    let title=lines[i].replace(url,'').replace(/^[\s|\-–—:•*]+|[\s|\-–—:]+$/g,'').trim();
-    if(!url&&!title)continue;
-    if(url&&S.dinners.some(d=>d.url===url)){skipped++;continue}
-    st.textContent='Importing '+(i+1)+' of '+lines.length+'…';
-    let ing=[],dir='';
-    if(url&&sample){
-      try{
-        const r=await sample(IMPFMT+'\nURL: '+url,{cache:false});
-        const j=parseJSON(r.text);
-        if(j&&!j.error){
-          if(!title&&j.title)title=String(j.title);
-          if(Array.isArray(j.ingredients))ing=j.ingredients.map(String);
-          dir=Array.isArray(j.directions)?j.directions.join('\n'):String(j.directions||'');
-          if(ing.length)read++;
-        }
-      }catch(e){}
-    }
-    if(!title)title=url.replace(/^https?:\/\/(www\.)?/,'').split('/')[0];
-    S.dinners.unshift({id:uid(),name:title,ingredients:ing,url:url,picked:false,fav:false,directions:dir});
-    added++;
-  }
-  save();renderDinners();
-  st.textContent='Added '+added+' dinner'+(added===1?'':'s')+(sample?' ('+read+' with ingredients read from the site)':' (titles and links only, since automatic reading isn’t available here)')+(skipped?'. Skipped '+skipped+' already in your list.':'.');
-  $('impText').value='';go.disabled=false;
-};
 
 /* shared list via Firebase (fill in FB below) */
 const FB={apiKey:"AIzaSyCHiFnE5Qtcd5hAhf38chh6HqjsbeX75E4",authDomain:"dinner-grocery-app.firebaseapp.com",projectId:"dinner-grocery-app",storageBucket:"dinner-grocery-app.firebasestorage.app",messagingSenderId:"303437474053",appId:"1:303437474053:web:6969571c9fb0dd7a94af6c"};
