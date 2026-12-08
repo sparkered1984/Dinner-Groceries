@@ -56,8 +56,19 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
 </head>
 <body>
 <main>
- <div id="acct" class="bar hidden"><span id="who"></span><span><button class="btn ghost" id="shareBtn">Share</button><button class="btn ghost" id="logout">Log out</button></span></div>
- <p id="sync" class="status hidden"></p>
+ <div id="acct" class="bar hidden"><span id="who"></span><span><button class="btn ghost" id="helpBtn">Help</button><button class="btn ghost" id="shareBtn">Share</button><button class="btn ghost" id="logout">Log out</button></span></div>
+ <p id="sync" class="status <p id="sync" class="status hidden"></p>
+ <div id="helpBox" class="card hidden">
+  <h3 style="margin:0 0 8px">How this app works</h3>
+  <p><b>🍽️ Dinners:</b> your recipe collection. Tap a dinner’s name to open it and edit the ingredients, directions, and notes. Tap ＋ Add a Dinner to add a new one.</p>
+  <p><b>📋 Dinner List:</b> a quick, simple view of all your dinners, with your favorites at the top.</p>
+  <p><b>☆ Favorites:</b> tap the star on any dinner to make it a favorite. Use the ★ Favorites button to see only those.</p>
+  <p><b>✓ Menu circle:</b> tap the circle on a dinner to put it on this week’s menu. Its ingredients are added to your Groceries tab. Tap it again to take them off.</p>
+  <p><b>🛒 Groceries:</b> your shopping list, sorted by store section. Check items off as you shop, and use Clear checked to remove them.</p>
+  <p><b>🧂 Pantry:</b> things you always have at home. When you add a dinner to the menu, anything in your pantry is skipped and won’t be added to Groceries. An item only matches itself, so “Pepper” won’t skip “Bell pepper”.</p>
+  <p><b>Share:</b> copy your list’s code and send it to your partner. They paste it into their Share box to join your list.</p>
+  <div class="row"><button class="btn" id="helpClose" style="flex:1">Got it</button></div>
+ </div> hidden"></p>
  <section id="dinners">
   <h1>Dinners</h1>
   <p class="status">Tap the circle on a dinner to put it on this week’s menu. Its ingredients go to the Groceries tab.</p>
@@ -698,6 +709,9 @@ if(false){
 $('dSearch').addEventListener('input',renderDinners);
 $('dAll').onclick=()=>{dFavOnly=false;renderDinners()};
 $('dFav').onclick=()=>{dFavOnly=true;renderDinners()};
+
+$('helpBtn').onclick=()=>$('helpBox').classList.toggle('hidden');
+$('helpClose').onclick=()=>$('helpBox').classList.add('hidden');
 
 /* shared list via Firebase (fill in FB below) */
 const FB={apiKey:"AIzaSyCHiFnE5Qtcd5hAhf38chh6HqjsbeX75E4",authDomain:"dinner-grocery-app.firebaseapp.com",projectId:"dinner-grocery-app",storageBucket:"dinner-grocery-app.firebasestorage.app",messagingSenderId:"303437474053",appId:"1:303437474053:web:6969571c9fb0dd7a94af6c"};
