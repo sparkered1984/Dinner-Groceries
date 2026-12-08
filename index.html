@@ -775,7 +775,7 @@ async function startCloud(){
     $('shareBtn').onclick=async()=>{
       const u=auth.currentUser;if(!u)return;
       const cur=ref?ref.id:u.uid;
-      const c=prompt('This is your list’s share code. Send it to your partner. To join someone else’s list instead, replace it with their code:',cur);
+      const c=prompt('This is your list’s share code. Send it to your partner. To join someone else’s list, replace this code with theirs:',cur);
       if(!c||c.trim()===cur)return;
       try{await F.setDoc(F.doc(db,'members',u.uid),{listId:c.trim()});location.reload()}
       catch(e){toast('Couldn’t join that list.')}
