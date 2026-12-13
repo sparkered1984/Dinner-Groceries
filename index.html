@@ -132,6 +132,7 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
   <p id="liErr" class="status err"></p>
   <button class="btn" id="liGo" style="width:100%">Sign in</button>
   <button class="btn ghost" id="liToggle" style="width:100%;margin-top:8px">New here? Create an account</button>
+  <button class="btn ghost" id="liForgot" style="width:100%;margin-top:4px">Forgot password?</button>
  </div>
 </div></div>
 <nav class="tabs"><button id="t1" class="on">🍽️ Dinners</button><button id="t2">📋 Dinner List</button><button id="t3">🛒 Groceries</button><button id="t4">🧂 Pantry</button></nav>
@@ -777,7 +778,18 @@ async function startCloud(){
     };
     let signUp=false;
     const setMode=m=>{signUp=m;$('liGo').textContent=m?'Create account':'Sign in';$('liToggle').textContent=m?'Have an account? Sign in':'New here? Create an account';$('liPass').autocomplete=m?'new-password':'current-password';$('liErr').textContent=''};
-    $('liToggle').onclick=()=>setMode(!signUp);
+    $('liToggle').onclick=()=>{setMode(!signUp);$('liForgot').classList.toggle('hidden',signUp)};
+    $('liForgot').onclick=async()=>{
+      const e=$('liEmail').value.trim();
+      if(!e){$('liErr').textContent='Type your email above, then tap Forgot password.';return}
+      try{
+        await U.sendPasswordResetEmail(auth,e);
+        $('liErr').textContent='If that email has an account, a reset link is on its way. Check your spam folder too.';
+      }catch(x){
+        const c=x&&x.code;
+        $('liErr').textContent=c==='auth/invalid-email'?'That doesn’t look like a valid email.':'Couldn’t send the email. Try again in a moment.';
+      }
+    };
     const doLogin=async()=>{
       const e=$('liEmail').value.trim(),p=$('liPass').value;if(!e||!p)return;
       $('liErr').textContent='';$('liGo').disabled=true;
