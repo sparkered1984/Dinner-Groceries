@@ -57,7 +57,7 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
 <body>
 <main>
  <div id="acct" class="bar hidden"><span id="who"></span><span><button class="btn ghost" id="helpBtn">Help</button><button class="btn ghost" id="shareBtn">Share</button><button class="btn ghost" id="logout">Log out</button></span></div>
- <p id="sync" class="status <p id="sync" class="status hidden"></p>
+ <p id="sync" class="status hidden"></p>
  <div id="helpBox" class="card hidden">
   <h3 style="margin:0 0 8px">How this app works</h3>
   <p><b>🍽️ Dinners:</b> your recipe collection. Tap a dinner’s name to open it and edit the ingredients, directions, and notes. Tap ＋ Add a Dinner to add a new one.</p>
@@ -68,7 +68,19 @@ input[type=email],input[type=password]{width:100%;font:inherit;padding:12px;bord
   <p><b>🧂 Pantry:</b> things you always have at home. When you add a dinner to the menu, anything in your pantry is skipped and won’t be added to Groceries. An item only matches itself, so “Pepper” won’t skip “Bell pepper”.</p>
   <p><b>Share:</b> copy your list’s code and send it to your partner. They paste it into their Share box to join your list.</p>
   <div class="row"><button class="btn" id="helpClose" style="flex:1">Got it</button></div>
- </div> hidden"></p>
+ </div>
+ <div id="shareBox" class="card hidden">
+  <h3 style="margin:0 0 8px">Share your list</h3>
+  <p>Send this code to your partner. They tap Share, paste it under “Join a list”, and tap Join.</p>
+  <input type="text" id="shCode" readonly style="margin-bottom:8px">
+  <div class="row">
+   <button class="btn" id="shCopy" style="flex:1">Copy code</button>
+   <button class="btn hidden" id="shSend" style="flex:1">Send…</button>
+  </div>
+  <h2>Join a list</h2>
+  <div class="row"><input type="text" id="shJoin" placeholder="Paste a code here" autocapitalize="off" autocomplete="off"><button class="btn" id="shJoinGo">Join</button></div>
+  <div class="row"><button class="btn ghost" id="shClose" style="flex:1">Close</button></div>
+ </div>
  <section id="dinners">
   <h1>Dinners</h1>
   <p class="status">Tap the circle on a dinner to put it on this week’s menu. Its ingredients go to the Groceries tab.</p>
@@ -786,12 +798,28 @@ async function startCloud(){
     $('liGo').onclick=doLogin;
     $('liPass').addEventListener('keydown',ev=>{if(ev.key==='Enter')doLogin()});
     $('logout').onclick=()=>U.signOut(auth);
-    $('shareBtn').onclick=async()=>{
+    $('shareBtn').onclick=()=>{
       const u=auth.currentUser;if(!u)return;
-      const cur=ref?ref.id:u.uid;
-      const c=prompt('This is your list’s share code. Send it to your partner. To join someone else’s list, replace this code with theirs:',cur);
-      if(!c||c.trim()===cur)return;
-      try{await F.setDoc(F.doc(db,'members',u.uid),{listId:c.trim()});location.reload()}
+      $('shCode').value=ref?ref.id:u.uid;
+      $('shareBox').classList.toggle('hidden');
+    };
+    $('shClose').onclick=()=>$('shareBox').classList.add('hidden');
+    if(navigator.share)$('shSend').classList.remove('hidden');
+    $('shSend').onclick=()=>{navigator.share({text:$('shCode').value}).catch(()=>{})};
+    $('shCopy').onclick=async()=>{
+      const t=$('shCode').value;
+      try{await navigator.clipboard.writeText(t);toast('Code copied ✓')}
+      catch(e){
+        const i=$('shCode');i.focus();i.select();i.setSelectionRange(0,t.length);
+        try{document.execCommand('copy');toast('Code copied ✓')}
+        catch(e2){toast('Press and hold the code, then tap Copy')}
+      }
+    };
+    $('shJoinGo').onclick=async()=>{
+      const u=auth.currentUser;const c=$('shJoin').value.trim();
+      if(!u||!c)return;
+      if(c===$('shCode').value){toast('That’s already your list.');return}
+      try{await F.setDoc(F.doc(db,'members',u.uid),{listId:c});location.reload()}
       catch(e){toast('Couldn’t join that list.')}
     };
     U.onAuthStateChanged(auth,user=>{
